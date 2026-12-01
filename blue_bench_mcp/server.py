@@ -51,7 +51,7 @@ def main() -> None:
     )
     parser.add_argument(
         "--transport",
-        choices=("stdio", "sse"),
+        choices=("stdio", "sse", "streamable-http"),
         default="stdio",
         help="Transport to use (default: stdio)",
     )
@@ -80,7 +80,14 @@ def main() -> None:
 
     host = args.host or cfg.transport.sse.host
     port = args.port if args.port is not None else cfg.transport.sse.port
-    run_sse(server, host=host, port=port, origins=cfg.transport.sse.origins)
+    if args.transport == "sse":
+        run_sse(server, host=host, port=port, origins=cfg.transport.sse.origins)
+        return
+
+    # Streamable HTTP transport (MCP 2.x) — for Crogl / OpenCode / Claude Code.
+    from blue_bench_mcp.transport_streamable_http import run_streamable_http
+
+    run_streamable_http(server, host=host, port=port, origins=cfg.transport.sse.origins)
 
 
 if __name__ == "__main__":

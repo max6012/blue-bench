@@ -1,0 +1,72 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "{env:BLUE_BENCH_MODEL}",
+  "instructions": [
+    "rules/AGENTS.md",
+    "rules/site-overlay.md",
+    "rules/scope.md"
+  ],
+  "mcp": {
+    "elastic": {
+      "type": "local",
+      "command": [
+        "npx",
+        "-y",
+        "@elastic/mcp-server-elasticsearch"
+      ],
+      "environment": {
+        "ES_URL": "{env:ES_URL}",
+        "ES_API_KEY": "{env:ES_API_KEY}",
+        "ES_VERSION": "8"
+      }
+    },
+    "wazuh": {
+      "type": "local",
+      "command": [
+        "uvx",
+        "wazuh-mcp-server"
+      ],
+      "environment": {
+        "WAZUH_API_URL": "{env:WAZUH_API_URL}",
+        "WAZUH_TOKEN": "{env:WAZUH_TOKEN}"
+      }
+    },
+    "sigma": {
+      "type": "local",
+      "command": [
+        "uvx",
+        "sigma-mcp-server"
+      ]
+    },
+    "blue-bench-local": {
+      "type": "local",
+      "command": [
+        "python",
+        "-m",
+        "blue_bench_mcp.server"
+      ],
+      "environment": {
+        "BLUE_BENCH_CONFIG": "{env:BLUE_BENCH_CONFIG}"
+      }
+    },
+    "esql": {
+      "type": "local",
+      "enabled": true,
+      "command": [
+        "python",
+        "mcp/esql_server.py"
+      ],
+      "environment": {
+        "ES_URL": "{env:ES_URL}",
+        "ES_API_KEY": "{env:ES_API_KEY}"
+      }
+    }
+  },
+  "permission": {
+    "skill": {
+      "*": "allow",
+      "internal-*": "deny"
+    }
+  },
+  "plugin": []
+}

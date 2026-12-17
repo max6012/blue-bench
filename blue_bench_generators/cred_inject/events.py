@@ -20,7 +20,9 @@ from datetime import datetime, timedelta
 CAP_NAME = "WS-FIN-014"
 CAP_FQDN = "ws-fin-014.corp.example"
 CAP_IP = "10.10.4.37"
-# Domain SID base (matches the EF benign windows-security substrate).
+# Bundle-local domain SID. The merge stage rewrites it onto the corpus domain
+# and pins accounts that exist in the baseline to their baseline SIDs
+# (merge/identity.py), so this value never reaches the corpus.
 _SID = "S-1-5-21-1019202591-3223445781-1795416643"
 _TS_FMT = "%Y-%m-%d %H:%M:%S.%f"
 
@@ -139,7 +141,7 @@ def build_spray() -> BundleSpec:
         events.append((_winsec(4625, utc, "credential-access", "T1110.003",
                                SubjectUserName="-", SubjectDomainName="-", SubjectUserSid="S-1-0-0",
                                SubjectLogonId="0x0", TargetUserName=acct, TargetDomainName="CORP",
-                               TargetUserSid=f"{_SID}-{1400 + i}", Status="0xc000006d",
+                               TargetUserSid=f"{_SID}-{1600 + i}", Status="0xc000006d",
                                FailureReason="%%2313", SubStatus="0xc000006a", LogonType="3",
                                LogonProcessName="NtLmSsp", AuthenticationPackageName="NTLM",
                                WorkstationName="WORKSTATION", IpAddress=ip, IpPort=str(50000 + i)),

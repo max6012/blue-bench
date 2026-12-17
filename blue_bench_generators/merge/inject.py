@@ -35,7 +35,10 @@ from pathlib import Path
 
 import yaml
 
+from blue_bench_generators.merge.identity import align_event, load_corpus_identity, wanted_names
+
 log = logging.getLogger(__name__)
+_DOMAIN_SID_RE = re.compile(r"S-1-5-21-\d+-\d+-\d+")
 
 _UTCTIME_FMT = "%Y-%m-%d %H:%M:%S.%f"
 
@@ -458,6 +461,14 @@ def inject_bundle(
     leaks = leak_check(remapped, remap)
     if leaks:
         raise ValueError(f"capture-identity leak after remap: {leaks}")
+
+    # Put injected SIDs and IpAddress formats onto the corpus's own conventions,
+    # so they cannot be separated from the baseline on identity format (#52).
+    ident = load_corpus_identity(corpus_dir, wanted_names(remapped))
+    if ident is not None:
+        remapped = [align_event(ev, ident) for ev in remapped]
+    elif any(_DOMAIN_SID_RE.search(json.dumps(ev, default=str)) for ev in remapped):
+        log.warning("%s: corpus has no EF security logs; injected SIDs left unaligned", incident_id)
 
     # Rebase the campaign onto the EF corpus window (read from GROUND_TRUTH.json)
     # so the adversary overlays the benign haystack instead of sitting at its

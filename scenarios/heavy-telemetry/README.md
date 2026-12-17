@@ -15,13 +15,16 @@ signal.
 
 ## Tiers
 
-| File | Hosts × users × window | Generated size | Use |
+| File | Hosts × users × window | Benign IT size (eforge only) | Use |
 |---|---|---|---|
 | `bb-benign-s.yaml` | 10 × 8 × 1 day | ~165 MB | CI smoke, 4B-class runs |
 | `bb-benign-m.yaml` | 15 × 12 × 3 days | ~660 MB | 70B-class benchmark |
 | `bb-benign-l.yaml` | 30 × 24 × 18 days | ~7–8 GB | stress floor (≥5 GB) |
 
 Output scales at roughly 15 MB per host-day, near-linear across the range.
+These sizes are the EvidenceForge benign IT output alone. A full corpus build
+(`python -m blue_bench_generators.merge build`) adds OT, the IT/OT bridge and
+the adversaries: see the main README for full-build sizes (L ≈ 26 GB).
 Generation runs about 8 seconds per host-day (S ≈ 90 s, L ≈ 70 min).
 
 ## Generating a tier

@@ -145,20 +145,22 @@ def _stamp_ground_truth(corpus_dir: Path, build_hash: str) -> list[str]:
 def _require_utc_clock() -> None:
     """Abort unless the process clock is UTC. Enforced, not documented.
 
-    The OT generators (`ot_protocols/`, `it_ot_bridge/`) build tz-aware UTC
-    datetimes, so their epochs are TZ-independent. The IT generators
-    (`it_baseline/network_zeek.py`, `c2/`) still call `.timestamp()` on NAIVE
-    datetimes, which Python interprets in the machine's LOCAL zone. On a
-    non-UTC machine the two halves of the corpus therefore land at different
-    absolute times -- measured 5h apart on America/New_York -- which destroys
-    the host<->network and IT<->OT correlation that RQ1 and RQ2 are built on.
+    Every in-process stage of the build is TZ-independent: the OT generators
+    (#30) and the IT baseline, c2, ot_hosts, merge/inject, apt_inject and
+    cybercrime_foil code (#39) coerce naive-UTC datetimes with
+    ``_isotime.as_utc`` before any ``.timestamp()``, and
+    ``tests/test_ot_tz_invariance.py`` / ``tests/test_it_c2_tz_invariance.py``
+    assert byte-identical output across timezones.
 
-    Under TZ=UTC both interpretations coincide and the corpus is correct, so
-    this is a guard rather than a blocker. It is a hard failure and not a
-    warning because the damage is invisible in the output: every file parses,
-    every gate passes, and the corpus is simply wrong by a fixed offset.
+    The guard stays for the one stage those tests do not cover: step 1 runs
+    the external EvidenceForge CLI as a subprocess, and its output has not
+    been shown to be TZ-independent. If it is not, a non-UTC build would land
+    the EF IT half at a different absolute time from the OT half and break
+    the IT<->OT and host<->network correlation RQ1/RQ2 rest on. It is a hard
+    failure because that damage is invisible: every file parses, every gate
+    passes, and the corpus is simply wrong by a fixed offset.
 
-    Remove this once `it_baseline/` and `c2/` are tz-aware (issue #39).
+    Remove this once EvidenceForge output is shown TZ-invariant.
     """
     import time
     if time.timezone == 0 and (not time.daylight or time.altzone == 0):
@@ -167,9 +169,9 @@ def _require_utc_clock() -> None:
     raise SystemExit(
         f"ABORT: corpus builds require a UTC clock, but this process is in "
         f"{local!r} (UTC offset {-time.timezone // 3600:+d}h).\n"
-        f"The OT generators emit UTC epochs while the IT generators still "
-        f"interpret naive datetimes as local time, so building here would "
-        f"silently desync IT from OT by that offset and invalidate RQ1/RQ2.\n"
+        f"The Blue-Bench generators are TZ-independent, but the EvidenceForge "
+        f"step has not been verified to be, so building here could silently "
+        f"desync EF's IT telemetry from OT by that offset and invalidate RQ1/RQ2.\n"
         f"Re-run with:  TZ=UTC <your command>"
     )
 

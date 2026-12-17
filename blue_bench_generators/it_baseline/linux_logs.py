@@ -39,6 +39,7 @@ import random
 from datetime import datetime, timedelta
 from typing import Iterable, Iterator
 
+from blue_bench_generators._isotime import as_utc
 from blue_bench_generators.it_baseline.behavior import ActivityModel
 from blue_bench_generators.it_baseline.topology import Host, Topology, User
 
@@ -131,6 +132,17 @@ _SUDO_COMMANDS: tuple[str, ...] = (
     "/usr/sbin/service ssh status",
     "/bin/cat /var/log/auth.log",
 )
+
+
+def _msg_id(ts: datetime, msg_seq: int) -> str:
+    """auditd ``msg=audit(<epoch_ms>.<seq>)`` id for a naive-UTC ``ts``.
+
+    ``ts`` stays naive here because the records also carry
+    ``ts.isoformat()``, whose shape must not change. Only the epoch is
+    coerced: ``.timestamp()`` on a naive datetime reads it as LOCAL
+    time, so the id would otherwise depend on the machine's TZ (#39).
+    """
+    return f"{int(as_utc(ts).timestamp() * 1000)}.{msg_seq}"
 
 
 def _rate_to_count(rate_per_hour: float, rng: random.Random) -> int:
@@ -231,7 +243,7 @@ def _emit_execve(
 ) -> Iterable[dict]:
     """Yield (EXECVE, SYSCALL, CWD, PATH) auditd records for one execve."""
     comm, exe, argv = rng.choice(_EXECVE_CATALOGUE)
-    msg_id = f"{int(ts.timestamp() * 1000)}.{msg_seq}"
+    msg_id = _msg_id(ts, msg_seq)
     base = {
         "msg_id": msg_id,
         "timestamp": ts.isoformat(),
@@ -298,7 +310,7 @@ def _emit_open(
     return {
         "_log": "auditd",
         "type": "SYSCALL",
-        "msg_id": f"{int(ts.timestamp() * 1000)}.{msg_seq}",
+        "msg_id": _msg_id(ts, msg_seq),
         "timestamp": ts.isoformat(),
         "pid": pid,
         "ppid": ppid,
@@ -330,7 +342,7 @@ def _emit_connect(
     return {
         "_log": "auditd",
         "type": "SYSCALL",
-        "msg_id": f"{int(ts.timestamp() * 1000)}.{msg_seq}",
+        "msg_id": _msg_id(ts, msg_seq),
         "timestamp": ts.isoformat(),
         "pid": pid,
         "ppid": ppid,
@@ -717,7 +729,7 @@ def generate(
                         {
                             "_log": "auditd",
                             "type": "SYSCALL",
-                            "msg_id": f"{int(ts.timestamp() * 1000)}.{msg_seq}",
+                            "msg_id": _msg_id(ts, msg_seq),
                             "timestamp": ts.isoformat(),
                             "pid": pid,
                             "ppid": ppid,
@@ -739,7 +751,7 @@ def generate(
                         {
                             "_log": "auditd",
                             "type": "SYSCALL",
-                            "msg_id": f"{int(ts.timestamp() * 1000)}.{msg_seq}",
+                            "msg_id": _msg_id(ts, msg_seq),
                             "timestamp": ts.isoformat(),
                             "pid": pid,
                             "ppid": ppid,

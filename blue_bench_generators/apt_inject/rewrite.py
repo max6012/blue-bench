@@ -28,6 +28,7 @@ import re
 from dataclasses import dataclass
 from datetime import datetime
 
+from blue_bench_generators._isotime import as_utc
 from blue_bench_generators.apt_inject.schedule import CampaignPlan, ScheduledEvent
 
 log = logging.getLogger(__name__)
@@ -50,20 +51,25 @@ _ZEEK_IP_FIELDS = ("id.orig_h", "id.resp_h", "tx_hosts", "rx_hosts")
 
 def _sysmon_utc(ts: datetime) -> str:
     """Sysmon UtcTime format: 'YYYY-MM-DD HH:MM:SS.mmm' (millis)."""
+    ts = as_utc(ts)
     return ts.strftime("%Y-%m-%d %H:%M:%S.") + f"{ts.microsecond // 1000:03d}"
 
 
 def _evtx_ts(ts: datetime) -> str:
     """EVTX/composer 'timestamp' ISO-8601 (matches it_baseline.evtx)."""
-    base = ts.strftime("%Y-%m-%dT%H:%M:%S")
+    base = as_utc(ts).strftime("%Y-%m-%dT%H:%M:%S")
     # naive or aware both render without offset here to match the
     # baseline generators' naive convention.
     return base
 
 
 def _zeek_ts(ts: datetime) -> str:
-    """Zeek ts: epoch seconds with microsecond precision."""
-    return f"{ts.timestamp():.6f}"
+    """Zeek ts: epoch seconds with microsecond precision.
+
+    ``as_utc`` first: a naive-UTC ``ts`` would otherwise be read as LOCAL
+    time by ``.timestamp()`` and shift with the machine's TZ (#39).
+    """
+    return f"{as_utc(ts).timestamp():.6f}"
 
 
 def _rewrite_host_in_str(value: str, hmap: HostMap) -> str:

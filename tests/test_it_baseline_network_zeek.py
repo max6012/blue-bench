@@ -12,6 +12,7 @@ from datetime import datetime, timedelta
 
 import pytest
 
+from blue_bench_generators._isotime import as_utc
 from blue_bench_generators.it_baseline.behavior import build_activity_model
 from blue_bench_generators.it_baseline.network_zeek import (
     CORP_TO_SERVER_ALLOWED_PORTS,
@@ -69,8 +70,9 @@ def test_no_events_outside_window():
     end = start + timedelta(hours=2)
     events = list(generate(topo, model, start, end, seed=7))
     assert events, "expected at least one event in a 2h window"
-    start_epoch = start.timestamp()
-    end_epoch = end.timestamp()
+    # Naive MON_10AM means UTC; anchor on that, not on local time (#39).
+    start_epoch = as_utc(start).timestamp()
+    end_epoch = as_utc(end).timestamp()
     for ev in events:
         ts = float(ev["ts"])
         assert start_epoch <= ts < end_epoch, (

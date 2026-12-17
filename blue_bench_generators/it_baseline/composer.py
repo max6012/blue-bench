@@ -101,6 +101,10 @@ def build_corpus(
         # Generators assume naive datetimes; reduce a tz-aware ``--start``
         # to its UTC wall-clock value so the per-source comparators
         # (e.g. services.py:348) don't trip on offset-naive-vs-aware.
+        # Convention: naive means UTC. Generators that derive epochs
+        # (network_zeek, linux_logs msg_id, ot_hosts uids) coerce with
+        # ``_isotime.as_utc`` before ``.timestamp()``, so output does
+        # not depend on the machine's TZ (#39).
         start = start.astimezone(timezone.utc).replace(tzinfo=None)
     days = duration_days if duration_days is not None else TIER_DURATION_DAYS[tier]
     if days < 1:

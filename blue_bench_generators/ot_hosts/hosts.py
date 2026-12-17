@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Iterable, Iterator, Literal
 
+from blue_bench_generators._isotime import as_utc
 from blue_bench_generators.ot_protocols.topology import Device, OTNetwork
 
 log = logging.getLogger(__name__)
@@ -205,6 +206,16 @@ def _uid(seed: int, *parts: object) -> str:
     return "H" + hashlib.blake2b(payload, digest_size=6).hexdigest()
 
 
+def _epoch(ts: datetime) -> float:
+    """Epoch seconds for a naive-UTC ``ts``, independent of the machine's TZ.
+
+    Used only to seed uids / RNGs. ``ts`` itself stays naive so the
+    anomaly-window comparisons keep working; ``.timestamp()`` on a naive
+    datetime would read it as LOCAL time and drift content with TZ (#39).
+    """
+    return as_utc(ts).timestamp()
+
+
 def _ts_iso(ts: datetime) -> str:
     """ISO-8601 with millisecond precision. Matches identity.py shape."""
     return ts.strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3]
@@ -296,7 +307,7 @@ def _record_base(
     return {
         "_log": log_kind,
         "timestamp": _ts_iso(ts),
-        "uid": _uid(seed, log_kind, host.name, ts.timestamp(), family_idx),
+        "uid": _uid(seed, log_kind, host.name, _epoch(ts), family_idx),
         "host": host.fqdn,
         "host_role": host.role,
     }
@@ -516,7 +527,7 @@ def _generate_for_host(
     cursor = start.replace(minute=0, second=0, microsecond=0)
     families = tuple(_HOURLY_RATES_ON_SHIFT.get(host.role, {}).keys())
     while cursor < end:
-        hour_epoch = int(cursor.timestamp())
+        hour_epoch = int(_epoch(cursor))
         rng = _host_hour_rng(seed, host.name, hour_epoch)
         hour_end = cursor + timedelta(hours=1)
         # Sort families so a registry change doesn't reshuffle within-
@@ -596,7 +607,7 @@ def _emit_off_hours_ews_login(
             f"{window.start.hour}); pick a weekend or hour outside "
             f"{_SHIFT_START_H:02d}:00-{_SHIFT_END_H:02d}:00"
         )
-    rng = _host_hour_rng(seed, ews.name, int(window.start.timestamp()))
+    rng = _host_hour_rng(seed, ews.name, int(_epoch(window.start)))
     events: list[dict] = []
     events.append(_make_ot_auth(
         host=ews, ts=window.start, seed=seed, idx=900_000_001,
@@ -627,7 +638,7 @@ def _emit_unexpected_project_download(
     if not ews_list or target_hmi is None:
         return []
     ews = ews_list[0]
-    rng = _host_hour_rng(seed, ews.name, int(window.start.timestamp()))
+    rng = _host_hour_rng(seed, ews.name, int(_epoch(window.start)))
     return [_make_ews_project(
         host=ews, ts=window.start, seed=seed, idx=900_000_003, rng=rng,
         network=network, forced_action="download", forced_target=target_hmi,
@@ -640,7 +651,7 @@ def _emit_historian_tag_deletion(
     historian = _pick_anomaly_device(network, "historian_tag_deletion", window.target_device)
     if historian is None:
         return []
-    rng = _host_hour_rng(seed, historian.name, int(window.start.timestamp()))
+    rng = _host_hour_rng(seed, historian.name, int(_epoch(window.start)))
     return [_make_historian_audit(
         host=historian, ts=window.start, seed=seed, idx=900_000_004, rng=rng,
         forced_action="point_delete",

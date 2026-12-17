@@ -132,10 +132,10 @@ def test_run_corpus_gates_scoped_to_designated_pair(tmp_path: Path):
 
 
 def test_build_aborts_on_a_non_utc_clock():
-    """The OT generators emit UTC epochs; it_baseline/network_zeek.py and c2/
-    still interpret naive datetimes as LOCAL time. On a non-UTC machine the two
-    halves of the corpus land at different absolute times (5h on
-    America/New_York), which destroys the IT<->OT correlation RQ1/RQ2 rest on.
+    """The Blue-Bench generators are TZ-independent (#30, #39), but the
+    external EvidenceForge step is not verified to be. On a non-UTC machine an
+    EF-vs-OT offset would land the two halves of the corpus at different
+    absolute times, which destroys the IT<->OT correlation RQ1/RQ2 rest on.
 
     The damage is invisible -- every file parses and every gate passes -- so the
     guard is a hard failure, and it is enforced here rather than documented.

@@ -35,6 +35,7 @@ from pathlib import Path
 
 import yaml
 
+from blue_bench_generators._isotime import as_utc
 from blue_bench_generators.merge.identity import align_event, load_corpus_identity, wanted_names
 
 log = logging.getLogger(__name__)
@@ -135,8 +136,9 @@ def synthesize_beacon(
         return []
     rng = random.Random(seed)
     out: list[dict] = []
-    t = window_start.timestamp()
-    end = window_end.timestamp()
+    # Naive bounds mean UTC; ``.timestamp()`` would read them as LOCAL (#39).
+    t = as_utc(window_start).timestamp()
+    end = as_utc(window_end).timestamp()
     i = 0
     while t <= end:
         obytes = rng.randint(*spec.orig_bytes_range)

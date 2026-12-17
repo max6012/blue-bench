@@ -24,6 +24,7 @@ import re
 from datetime import datetime, timezone
 from typing import Iterable
 
+from blue_bench_generators._isotime import as_utc
 from blue_bench_generators._isotime import parse_iso as _parse_iso
 
 log = logging.getLogger(__name__)
@@ -75,6 +76,9 @@ def _parse_event_ts(event: dict) -> datetime | None:
 
 def _set_event_ts(event: dict, new_ts: datetime) -> None:
     """Write a timestamp back in the same format the field used."""
+    # Naive means UTC. Coerce so the epoch is not read as LOCAL time and the
+    # literal +0000 below is true for aware non-UTC input (#39).
+    new_ts = as_utc(new_ts)
     for f in ZEEK_TS_FIELDS:
         if f in event and event[f] not in (None, "-", ""):
             event[f] = f"{new_ts.timestamp():.6f}"

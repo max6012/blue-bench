@@ -15,6 +15,12 @@ Sub-modules:
     dnp3      -- DNP3 generator.
     iec104    -- IEC-60870-5-104 generator.
     s7comm    -- Siemens S7Comm / S7CommPlus generator.
+
+Anomaly overlays are NOT wired into the corpus build: ``generate`` below
+never passes ``anomaly_windows`` to the per-protocol generators, so the
+built OT segment is benign baseline by design. Each protocol module's
+header lists its anomaly kinds; they are reachable only by calling that
+module's ``generate`` directly.
 """
 
 from __future__ import annotations

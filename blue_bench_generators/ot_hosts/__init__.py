@@ -31,8 +31,13 @@ and sparse otherwise. The model is internal to this module -- the
 composer's ``ActivityModel`` is for IT user behaviour and is ignored
 here, mirroring the ``ot_protocols`` package's treatment.
 
-Anomaly overlays
-----------------
+Anomaly overlays -- NOT wired into the corpus build
+---------------------------------------------------
+
+The composer entry point (``ot_hosts.generate``) never passes
+``anomaly_windows``, so no built corpus contains an OT-host anomaly:
+the OT segment is benign baseline by design. The overlays below are
+reachable only by calling ``generate_for_network`` directly (tests).
 
 Three anomaly kinds layered via ``AnomalyWindow`` (default empty tuple):
 

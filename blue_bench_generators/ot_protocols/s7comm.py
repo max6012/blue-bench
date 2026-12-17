@@ -30,12 +30,24 @@ Determinism: ``generate(network, start, end, seed, anomaly_windows)`` is
 a pure function of its inputs. Per-link, per-hour RNG is keyed on
 (seed, link.master, link.slave, hour_epoch) via blake2b.
 
-Anomaly kinds (selected by ``AnomalyWindow.kind``):
+Anomaly overlays -- NOT wired into the corpus build
+---------------------------------------------------
+
+The composer entry point (``ot_protocols.generate``) never passes
+``anomaly_windows``, so no built corpus contains an S7Comm anomaly: the
+OT segment is benign baseline by design. The overlays below are
+reachable only by calling ``s7comm.generate`` directly (tests).
+
+Implemented kinds (selected by ``AnomalyWindow.kind``):
 
 * ``download_block_off_hours`` -- controller logic uploaded into a PLC
-  outside the maintenance window. Headline anomaly.
+  outside the maintenance window.
 * ``read_szl_from_hmi`` -- ``read_szl`` SSL=0x011C originated by an HMI
   rather than an EWS (only EWS should run that diagnostic).
+
+Declared but not implemented (``generate`` raises
+``NotImplementedError``): ``upload_block``, ``plc_stop``,
+``plc_control_restart``.
 """
 
 from __future__ import annotations
@@ -112,8 +124,8 @@ class AnomalyWindow:
 
     Attributes:
         kind: anomaly type. v1 implements ``download_block_off_hours``
-            and ``read_szl_from_hmi``; other kinds are accepted by the
-            API for forward compatibility and currently emit nothing.
+            and ``read_szl_from_hmi``; the other declared kinds have no
+            emitter and ``generate`` raises ``NotImplementedError``.
         start: anomaly window start (inclusive, naive UTC).
         end: anomaly window end (exclusive, naive UTC).
         target_device: device name (matches ``Device.name``) to scope
@@ -652,7 +664,19 @@ def generate(
 
     Yields:
         dicts with ``_log`` in {"conn", "s7comm"}.
+
+    Raises:
+        NotImplementedError: an anomaly window names a declared kind
+            with no emitter (``upload_block``, ``plc_stop``,
+            ``plc_control_restart``).
     """
+    for win in anomaly_windows:
+        if win.kind not in _ANOMALY_DISPATCH:
+            raise NotImplementedError(
+                f"s7comm anomaly kind {win.kind!r} has no emitter; "
+                f"implemented kinds: {tuple(_ANOMALY_DISPATCH)}"
+            )
+
     # Coerce to aware UTC before any ``.timestamp()`` derivation: on a
     # naive datetime ``.timestamp()`` assumes local time, which made
     # every emitted epoch depend on the build machine's TZ (issue #30).
@@ -734,16 +758,8 @@ def generate(
     for win in anomaly_windows:
         if win.end <= win.start:
             continue
-        emitter = _ANOMALY_DISPATCH.get(win.kind)
-        if emitter is None:
-            # Forward-compat: surface unimplemented anomaly kinds at INFO
-            # so a typo or API drift doesn't hide behind a silent no-op.
-            log.info(
-                "s7comm.generate: anomaly kind %r has no emitter wired in v1; "
-                "window %s..%s yielded zero events",
-                win.kind, win.start, win.end,
-            )
-            continue
+        # Unimplemented kinds were rejected at the top of generate().
+        emitter = _ANOMALY_DISPATCH[win.kind]
         for ev in emitter(window=win, network=network, seed=seed):
             _admit(ev)
 

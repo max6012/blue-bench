@@ -22,11 +22,17 @@ is a pure function of its inputs. Per-(link, hour) RNG is keyed on a
 blake2b digest of ``f"{seed}|{master}|{slave}|{hour_epoch}"``, so the
 record stream is reproducible byte-for-byte across runs and processes.
 
-Anomaly overlays are gated by ``AnomalyWindow`` entries. Supported
-kinds in v1: ``cold_restart`` and ``iin_device_restart``. Optional
-extensions (``unsolicited_response``, ``disable_unsolicited``) are also
-implemented and activated when the relevant ``AnomalyWindow`` is
-supplied.
+Anomaly overlays -- NOT wired into the corpus build
+---------------------------------------------------
+
+The composer entry point (``ot_protocols.generate``) never passes
+``anomaly_windows``, so no built corpus contains a DNP3 anomaly: the
+OT segment is benign baseline by design. The overlays below are
+reachable only by calling ``dnp3.generate`` directly (tests).
+
+Implemented kinds (gated by ``AnomalyWindow`` entries):
+``cold_restart``, ``iin_device_restart``, ``unsolicited_response``,
+``disable_unsolicited``.
 """
 
 from __future__ import annotations

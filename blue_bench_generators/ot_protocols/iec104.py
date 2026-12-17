@@ -27,8 +27,14 @@ Clean baseline pattern (per link, per hour):
   ``C_DC_NA_1``, ``C_SE_NA_1``.
 * Keep-alive S-frames -- one every ~10 seconds.
 
-Anomaly overlays (applied when an ``AnomalyWindow`` matches the current
-hour and ``target_device``):
+Anomaly overlays -- NOT wired into the corpus build. The composer
+entry point (``ot_protocols.generate``) never passes
+``anomaly_windows``, so no built corpus contains an IEC-104 anomaly:
+the OT segment is benign baseline by design. The overlays below are
+reachable only by calling ``iec104.generate`` directly (tests).
+
+Implemented kinds (applied when an ``AnomalyWindow`` matches the
+current hour and ``target_device``):
 
 * ``stopdt_off_hours``               -- U-APDU STOPDT_act outside
   09:00-17:00 weekday business hours.

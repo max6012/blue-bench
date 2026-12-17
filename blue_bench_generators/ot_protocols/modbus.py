@@ -19,8 +19,22 @@ Two ``_log`` discriminators:
 
 Function-code mix in the clean baseline is drawn from a fixed weighted
 distribution: FC=3 (Read Holding) 0.70, FC=4 (Read Input) 0.20,
-FC=6 (Write Single) 0.08, FC=16 (Write Multiple) 0.02. Anomaly windows
-shift this mix in a kind-specific way.
+FC=6 (Write Single) 0.08, FC=16 (Write Multiple) 0.02.
+
+Anomaly overlays -- NOT wired into the corpus build
+---------------------------------------------------
+
+The composer entry point (``ot_protocols.generate``) never passes
+``anomaly_windows``, so no built corpus contains a Modbus anomaly: the
+OT segment is benign baseline by design. The overlays below are
+reachable only by calling ``modbus.generate`` directly (tests).
+
+* ``out_of_cycle_write``    -- implemented.
+* ``safety_register_read``  -- implemented.
+* ``unit_id_scan``          -- declared, not implemented; raises
+  ``NotImplementedError``.
+* ``diagnostic_burst``      -- declared, not implemented; raises
+  ``NotImplementedError``.
 
 Determinism contract
 --------------------
@@ -101,6 +115,12 @@ AnomalyKind = Literal[
     "unit_id_scan",
     "diagnostic_burst",
 ]
+
+# Declared in ``AnomalyKind`` but with no emitter. ``generate`` raises
+# ``NotImplementedError`` for these rather than emitting nothing.
+_UNIMPLEMENTED_ANOMALY_KINDS: frozenset[str] = frozenset(
+    {"unit_id_scan", "diagnostic_burst"}
+)
 
 
 @dataclass(frozen=True)
@@ -530,7 +550,19 @@ def generate(
         cycle within each hour. Anomaly windows shift content and (for
         ``safety_register_read``) introduce an additional rogue conn
         record + paired modbus records from a non-canonical source.
+
+    Raises:
+        NotImplementedError: an anomaly window names a declared kind
+            that has no emitter (``unit_id_scan``, ``diagnostic_burst``).
     """
+    for w in anomaly_windows:
+        if w.kind in _UNIMPLEMENTED_ANOMALY_KINDS:
+            raise NotImplementedError(
+                f"modbus anomaly kind {w.kind!r} is declared but has no "
+                f"emitter; implemented kinds: out_of_cycle_write, "
+                f"safety_register_read"
+            )
+
     # Coerce to aware UTC before any ``.timestamp()`` derivation: on a
     # naive datetime ``.timestamp()`` assumes local time, which made
     # every emitted epoch depend on the build machine's TZ (issue #30).
@@ -653,7 +685,7 @@ def generate(
                         window_end=end,
                         seed=seed,
                     )
-                # Other anomaly kinds (unit_id_scan, diagnostic_burst)
-                # are reserved for a later revision.
+                # unit_id_scan / diagnostic_burst are rejected with
+                # NotImplementedError at the top of generate().
 
         cursor = hour_end

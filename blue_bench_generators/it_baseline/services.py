@@ -344,7 +344,9 @@ def _emit_dhcp_server(
         second_of_minute = digest[8] % 60
         # Walk day-by-day across the window emitting one RENEW per day
         # at the deterministic time-of-day for this workstation.
-        day_cursor = datetime(start.year, start.month, start.day)
+        # Midnight of ``start``'s day, keeping its tzinfo (a fresh naive
+        # ``datetime(y, m, d)`` would break on tz-aware input; #39).
+        day_cursor = start.replace(hour=0, minute=0, second=0, microsecond=0)
         while day_cursor < end:
             renew_ts = day_cursor.replace(
                 hour=hour_of_day,
@@ -367,7 +369,7 @@ def _emit_dhcp_server(
 
     # --- Boot quadruplet: weekday mornings 07:00-09:00 ---------------------
     boot_event_order: tuple[str, ...] = ("DISCOVER", "OFFER", "REQUEST", "ACK")
-    day_cursor = datetime(start.year, start.month, start.day)
+    day_cursor = start.replace(hour=0, minute=0, second=0, microsecond=0)
     while day_cursor < end:
         if day_cursor.weekday() < 5:  # weekday only
             for ws in workstations:

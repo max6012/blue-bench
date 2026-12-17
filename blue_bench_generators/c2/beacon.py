@@ -28,6 +28,7 @@ import random
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
+from blue_bench_generators._isotime import as_utc
 from blue_bench_generators.c2.profiles import C2Profile
 
 log = logging.getLogger(__name__)
@@ -58,6 +59,14 @@ class BeaconEvent:
     dst_port: int
     transport_proto: str  # "tcp" or "udp"
     payload_size_bytes: int
+
+    def __post_init__(self) -> None:
+        # Emitters derive the Zeek ``ts`` epoch and the uid / flow_id
+        # hashes from ``timestamp.timestamp()``. On a naive datetime that
+        # reads LOCAL time, so a directly-constructed naive BeaconEvent
+        # would emit TZ-dependent output (#39). Normalise here so every
+        # emitter is safe regardless of how the event was built.
+        object.__setattr__(self, "timestamp", as_utc(self.timestamp))
 
 
 def _ephemeral_port(rng: random.Random) -> int:

@@ -55,6 +55,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Iterable, Iterator
 
+from blue_bench_generators._isotime import as_utc
 from blue_bench_generators.it_baseline.behavior import ActivityModel
 from blue_bench_generators.it_baseline.topology import Host, Topology
 
@@ -692,6 +693,14 @@ def generate(
             start,
         )
         return
+
+    # Naive inputs mean UTC (composer convention). ``.timestamp()`` on a
+    # naive datetime would read them as LOCAL time, so every epoch, uid
+    # and per-hour RNG seed below would shift with the build machine's
+    # TZ (issue #39, same defect as #30 on the OT side). Coerce once
+    # here; every downstream datetime derives from these two.
+    start = as_utc(start)
+    end = as_utc(end)
 
     by_role = _hosts_by_role(topology)
     dns_servers = by_role.get("dhcp-dns-server", [])

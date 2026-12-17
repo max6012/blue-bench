@@ -41,6 +41,7 @@ from blue_bench_generators.cybercrime_foil.bundle import (  # noqa: F401
     SchemaValidationError,
     validate_bundle,
 )
+from blue_bench_generators._isotime import as_utc
 from blue_bench_generators.c2.profiles import C2Profile
 
 log = logging.getLogger(__name__)
@@ -245,8 +246,11 @@ def build_ground_truth(
     # precision. Since the YAML serializes timestamps with %Y-%m-%dT%H:%M:%SZ
     # (no microseconds), we MUST truncate to whole seconds here so the
     # validator's re-parse matches.
-    injection_start = injection_start.replace(microsecond=0)
-    injection_end = injection_end.replace(microsecond=0)
+    # Serialised with a literal ``Z``, so coerce to UTC first: an aware
+    # non-UTC input would otherwise be written with the wrong wall-clock
+    # and a naive/aware mix would fail the subtraction below (#39).
+    injection_start = as_utc(injection_start).replace(microsecond=0)
+    injection_end = as_utc(injection_end).replace(microsecond=0)
 
     events_block: list[dict] = []
     for i, ev in enumerate(emitted_events, start=1):

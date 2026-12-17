@@ -370,7 +370,7 @@ MOCK_DETECTIONS = [
     {"hostname": "web-server-01", "severity": "critical", "rule_name": "Suspicious binary in /tmp",
      "description": "Binary executed from /tmp/.hidden directory", "timestamp": "2026-01-15T14:07:40Z"},
     {"hostname": "web-server-01", "severity": "high", "rule_name": "SSH brute force followed by login",
-     "description": "Multiple failed SSH attempts from 185.220.101.42 followed by successful auth",
+     "description": "Multiple failed SSH attempts from 198.51.100.42 followed by successful auth",
      "timestamp": "2026-01-15T14:02:09Z"},
     {"hostname": "web-server-01", "severity": "high", "rule_name": "Privilege escalation via sudo",
      "description": "User 'deploy' escalated to root via sudo /bin/bash",

@@ -10,8 +10,13 @@ and loads data/raw/ into three indices:
 Sets @timestamp on each document to spread across the last hour, so the
 60-minute default lookback in our tools sees the data.
 
+Those three names are shared with the Phase-3 corpus (scripts/ingest_ef.py).
+Each index created here is stamped Phase 2 in its _meta, and the seeder
+refuses to delete one the Phase-3 ingest wrote unless --force is given
+(issue #33; see blue_bench_eval/corpus_phase.py).
+
 Usage:
-  .venv/bin/python scripts/seed_es.py [--es-url http://localhost:9200]
+  .venv/bin/python scripts/seed_es.py [--es-url http://localhost:9200] [--force]
 """
 from __future__ import annotations
 
@@ -23,6 +28,17 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import httpx
+
+# Run as a file, so the repo root is not on sys.path by itself.
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from blue_bench_eval.corpus_phase import (  # noqa: E402
+    PHASE2,
+    CorpusPhaseError,
+    guard_replace,
+    with_phase_meta,
+)
+
+WRITER = "scripts/seed_es.py"
 
 DEFAULT_ES = os.environ.get("BLUE_BENCH_ES_URL", "http://localhost:9200")
 REPO = Path(__file__).parent.parent
@@ -49,8 +65,9 @@ def _wait_for_es(url: str, retries: int = 10) -> None:
 
 
 def _recreate_index(url: str, index: str, mappings: dict | None = None) -> None:
+    # seed() has already run guard_replace over every index it recreates.
     httpx.delete(f"{url}/{index}", timeout=10)  # Ignore errors — might not exist.
-    body = {"mappings": mappings} if mappings else {}
+    body = with_phase_meta({"mappings": mappings} if mappings else None, PHASE2, WRITER)
     r = httpx.put(f"{url}/{index}", json=body, timeout=15)
     if r.status_code not in (200, 201):
         print(f"  ERROR creating '{index}': {r.text}")
@@ -155,9 +172,28 @@ def _combine(real: list[dict], synthetic: list[dict]) -> list[dict]:
     return combined
 
 
-def seed(es_url: str) -> None:
+def _indices_to_seed() -> list[str]:
+    """The indices seed() will delete and recreate, given the data on disk."""
+    syn = DATA_DIR / "synthetic"
+    plan = [
+        (ALERTS_INDEX, "eve.json"),
+        (ZEEK_INDEX, "conn.log"),
+        (WAZUH_INDEX, "wazuh_alerts.json"),
+    ]
+    return [idx for idx, name in plan if (DATA_DIR / name).exists() or (syn / name).exists()]
+
+
+def seed(es_url: str, *, force: bool = False) -> None:
     print(f"Blue-Bench ES seeder — url={es_url} data_dir={DATA_DIR}")
     _wait_for_es(es_url)
+    # Before anything is deleted: refuse to destroy a Phase-3 corpus (issue #33).
+    try:
+        overridden = guard_replace(es_url, _indices_to_seed(), PHASE2, force=force)
+    except CorpusPhaseError as e:
+        print(f"ERROR: {e}")
+        sys.exit(2)
+    for index, owner, how in overridden:
+        print(f"  --force: replacing {index} (written by Phase {owner}; {how})")
     synthetic_dir = DATA_DIR / "synthetic"
 
     # Suricata (real AIT-ADS + synthetic Cobalt Strike scenario)
@@ -239,8 +275,10 @@ def seed(es_url: str) -> None:
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--es-url", default=DEFAULT_ES)
+    p.add_argument("--force", action="store_true",
+                   help="replace indices the Phase-3 ingest wrote (destroys that corpus)")
     args = p.parse_args()
-    seed(args.es_url)
+    seed(args.es_url, force=args.force)
 
 
 if __name__ == "__main__":

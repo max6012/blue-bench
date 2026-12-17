@@ -26,6 +26,11 @@ order of how early they bite:
      -- the whole corpus is shifted in place to end at now, and check 3 is
      re-run on the shifted corpus. With ``reanchor=False`` the check fails and
      says which command fixes it.
+  2b. Corpus phase: a phase-scoped run (``prompts_prefix`` ``p<N>-``) fails
+     when an index it reads was written by another phase's loader (the
+     ``_meta`` stamp from ``blue_bench_eval.corpus_phase``). The Phase-2 demo
+     and the Phase-3 corpus share three index names, so without this a
+     phase-2 slate grades silently against phase-3 data (issue #33).
   5. (optional) Per-prompt probe: for each prompt, a cheap now-relative
      match-over-time-window count on the indices that prompt's expected_tools
      read, confirming the SIEM is not empty for something the prompt could
@@ -53,6 +58,7 @@ from typing import Protocol
 
 import httpx
 
+from blue_bench_eval import corpus_phase as _corpus_phase
 from blue_bench_eval import reanchor as _reanchor
 from blue_bench_eval.reanchor import AnchorDoc, ReanchorError, ReanchorResult
 from blue_bench_mcp.config import ServerConfig, load_config
@@ -191,6 +197,10 @@ class ESClient(Protocol):
     def reanchor(self, *, tolerance_hours: float, dry_run: bool) -> ReanchorResult | None:
         """Shift the corpus to now; None when already within tolerance."""
 
+    # Optional (a client without it skips check 2b):
+    # def index_phase(self, index: str) -> tuple[str | None, str]:
+    #     """(phase that wrote the index, how that was determined); see corpus_phase."""
+
 
 class HttpxESClient:
     """Real ESClient over sync httpx — same dependency as scripts/ingest_ef.py.
@@ -270,6 +280,18 @@ class HttpxESClient:
         }
         data = self._search(indices, body)
         return int(data.get("hits", {}).get("total", {}).get("value", 0))
+
+    def index_phase(self, index: str) -> tuple[str | None, str]:
+        """Which eval phase wrote ``index`` (see blue_bench_eval.corpus_phase)."""
+        if not hasattr(self, "_phase_reader"):
+            def _get(path: str) -> httpx.Response:
+                with self._client() as c:
+                    return c.get(f"{self.url}{path}")
+            self._phase_reader = _corpus_phase.PhaseReader(get=_get)
+        try:
+            return self._phase_reader.owner(index)
+        except _corpus_phase.CorpusPhaseError as e:
+            raise ESError(str(e)) from e
 
     def read_anchor(self) -> AnchorDoc | None:
         try:
@@ -425,6 +447,9 @@ def run_preflight(
     # --- check 2: every index the selected slate reads exists and has docs ---
     _check_indices_populated(cfg, client, report, scoped_indices)
 
+    # --- check 2b: the indices were written by this run's phase ---
+    _check_corpus_phase(client, report, scoped_indices, prompts_prefix)
+
     # --- check 3: corpus window covers now (per-index, scoped) ---
     _check_window_covers_now(cfg, client, report, now_tolerance_hours, scoped_indices)
 
@@ -493,6 +518,43 @@ def _check_indices_populated(
             "no-data rather than erroring",
             critical=False,
         )
+
+
+def _phase_of_prefix(prompts_prefix: str) -> str | None:
+    """``"p2-"`` -> ``"2"``; None for a multi-phase prefix such as ``"p"``."""
+    if len(prompts_prefix) >= 3 and prompts_prefix[0] == "p" and prompts_prefix.endswith("-"):
+        return prompts_prefix[1:-1] or None
+    return None
+
+
+def _check_corpus_phase(
+    client: ESClient, report: PreflightReport, indices: list[str], prompts_prefix: str
+) -> None:
+    phase = _phase_of_prefix(prompts_prefix)
+    index_phase = getattr(client, "index_phase", None)
+    # Only phases 2 and 3 have corpus loaders; phase 1 reads no SIEM corpus.
+    if phase not in (_corpus_phase.PHASE2, _corpus_phase.PHASE3) or index_phase is None:
+        return
+    owners: dict[str, tuple[str, str]] = {}
+    try:
+        for idx in indices:
+            owner, how = index_phase(idx)
+            if owner is not None:   # absent indices are check 2's business
+                owners[idx] = (owner, how)
+    except ESError as e:
+        report.add("corpus_phase", False, str(e))
+        return
+    wrong = {i: oh for i, oh in owners.items() if oh[0] != phase}
+    if wrong:
+        detail = "; ".join(f"{i} written by Phase {o} ({h})" for i, (o, h) in wrong.items())
+        report.add(
+            "corpus_phase", False,
+            f"this is a Phase-{phase} run but {detail}. Its answer keys would be "
+            f"graded against the other phase's data. Load the Phase-{phase} corpus "
+            f"(it refuses to replace the other one without --force).",
+        )
+    else:
+        report.add("corpus_phase", True, f"{len(owners)} index(es) written by Phase {phase}")
 
 
 def _check_window_covers_now(

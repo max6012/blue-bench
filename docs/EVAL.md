@@ -131,6 +131,17 @@ that every index the slate reads exists and has documents, that each index's
 max `@timestamp` is within 48h of now, that the corpus anchor is fresh (below),
 and that every prompt's indices have data in a now-relative window.
 
+**One corpus per Elasticsearch.** The Phase-2 demo seeders (`scripts/seed_es.py`,
+`docker/seed_elasticsearch.py`) and the Phase-3 ingest (`scripts/ingest_ef.py`)
+write the same three indices: `logstash-suricata-alerts`, `zeek-conn` and
+`wazuh-alerts`. Each loader stamps the indices it creates with its phase
+(`_meta.blue_bench_corpus.phase`). It refuses to delete an index the other
+phase wrote unless you pass `--force`. Indices created before the stamp existed
+count as Phase 3 when `bb-meta/corpus-anchor` exists and as Phase 2 when it does
+not. Preflight fails a `--phase 2` or `--phase 3` run when any index the slate
+reads was written by the other phase, so a run cannot grade one phase's answer
+keys against the other phase's data (issue #33).
+
 **The corpus decays.** Ingest (`scripts/ingest_ef.py --anchor-end-to-now`)
 shifts the whole corpus so it ends at ingest time, and the tools look back from
 *now* (240 minutes by default). Hours after ingest the default lookback already

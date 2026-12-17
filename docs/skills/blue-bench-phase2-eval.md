@@ -52,6 +52,8 @@ source .venv/bin/activate
 # 1. Reseed Elasticsearch immediately before starting qualify.
 #    All docs are stamped with timestamps spread over the last 45 minutes.
 #    The MCP tools default to a 240-minute lookback — safe for runs up to ~3 hours.
+#    It refuses to replace the Phase-3 corpus (same three index names) unless
+#    you pass --force, which destroys that corpus. See docs/EVAL.md.
 python scripts/seed_es.py
 
 # 2. Verify counts

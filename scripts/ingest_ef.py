@@ -43,10 +43,16 @@ Two contracts this adapter MUST honour (advisor 2026-06-10):
    real EF times untouched. ``--anchor-end-to-now`` shifts the whole window so
    the corpus ends ~now (one delta, spacing intact) for demo lookbacks.
 
+Three index names (``logstash-suricata-alerts``, ``zeek-conn``,
+``wazuh-alerts``) are shared with the Phase-2 demo seeders. Every index created
+here is stamped Phase 3 in its ``_meta``, and the ingest refuses to delete one
+a Phase-2 seeder wrote unless ``--force`` is given (issue #33; see
+``blue_bench_eval/corpus_phase.py``).
+
 Usage::
 
     .venv/bin/python scripts/ingest_ef.py --ef-dir /tmp/ef-out [--es-url ...]
-                                          [--anchor-end-to-now] [--prefix ""]
+                                          [--anchor-end-to-now] [--force]
 """
 
 from __future__ import annotations
@@ -69,6 +75,15 @@ import httpx
 # This script is run as a file, so the repo root is not on sys.path by itself.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from blue_bench_eval.reanchor import ESAdmin, ReanchorError, write_ingest_anchor  # noqa: E402
+from blue_bench_eval.corpus_phase import (  # noqa: E402
+    PHASE3,
+    SHARED_INDICES,
+    CorpusPhaseError,
+    guard_replace,
+    with_phase_meta,
+)
+
+WRITER = "scripts/ingest_ef.py"
 
 log = logging.getLogger("ingest_ef")
 
@@ -633,9 +648,13 @@ def _wait_for_es(url: str, retries: int = 30) -> None:
     sys.exit(1)
 
 
-def _recreate_index(url: str, index: str, mappings: dict) -> None:
+def _recreate_index(url: str, index: str, mappings: dict, *, force: bool = False) -> None:
+    # Per-index backstop for callers of ingest() that skipped main()'s up-front
+    # check: never delete an index a Phase-2 seeder wrote (issue #33).
+    for _, owner, how in guard_replace(url, [index], PHASE3, force=force):
+        log.warning("--force: replacing %s (written by Phase %s; %s)", index, owner, how)
     httpx.delete(f"{url}/{index}", timeout=10)
-    r = httpx.put(f"{url}/{index}", json=mappings, timeout=15)
+    r = httpx.put(f"{url}/{index}", json=with_phase_meta(mappings, PHASE3, WRITER), timeout=15)
     if r.status_code not in (200, 201):
         log.error("create %s failed: %s", index, r.text)
         sys.exit(1)
@@ -743,7 +762,7 @@ def _corpus_window(ef_dir: Path) -> tuple[datetime | None, datetime | None]:
 
 
 def ingest(ef_dir: Path, es_url: str, *, anchor_end_to_now: bool, batch: int = 2000,
-           ot_sample_rate: int = 1) -> dict[str, int]:
+           ot_sample_rate: int = 1, force: bool = False) -> dict[str, int]:
     """Stream the corpus into ES with constant memory.
 
     The parsers are per-file generators; we flush each index's docs to ES in
@@ -791,7 +810,7 @@ def ingest(ef_dir: Path, es_url: str, *, anchor_end_to_now: bool, batch: int = 2
         log.error("could not write the ingest lock (%s); a concurrent re-anchor would not be refused", e)
     try:
         _ingest_body(ef_dir, walk_root, es_url, batch, ot_sample_rate, delta,
-                     counts, buffers, created, ot_seen)
+                     counts, buffers, created, ot_seen, force=force)
     finally:
         try:
             admin.clear_ingest_lock()
@@ -824,7 +843,7 @@ def ingest(ef_dir: Path, es_url: str, *, anchor_end_to_now: bool, batch: int = 2
 
 def _ingest_body(ef_dir: Path, walk_root: Path, es_url: str, batch: int, ot_sample_rate: int,
                  delta: timedelta | None, counts: dict, buffers: dict, created: set,
-                 ot_seen: dict) -> None:
+                 ot_seen: dict, *, force: bool = False) -> None:
     """The streaming pass itself; split out so ingest() can hold the lock around it."""
     win_start, win_end = _corpus_window(ef_dir)
 
@@ -833,7 +852,7 @@ def _ingest_body(ef_dir: Path, walk_root: Path, es_url: str, batch: int, ot_samp
         if not docs:
             return
         if index not in created:
-            _recreate_index(es_url, index, _index_mappings(docs[0][1].keys()))
+            _recreate_index(es_url, index, _index_mappings(docs[0][1].keys()), force=force)
             created.add(index)
         counts[index] += _bulk(es_url, index, docs)
         buffers[index] = []
@@ -913,13 +932,23 @@ def main(argv: list[str] | None = None) -> int:
                    help="index 1 of every N benign OT protocol records "
                         "(modbus/dnp3/iec104/s7comm/ot-conn) to keep a GB-scale corpus "
                         "ingestable; 1 = keep all. IT/attack telemetry is never sampled.")
+    p.add_argument("--force", action="store_true",
+                   help="replace indices a Phase-2 seeder wrote (destroys that corpus)")
     p.add_argument("-v", "--verbose", action="count", default=0)
     args = p.parse_args(argv)
     logging.basicConfig(level=logging.INFO if args.verbose else logging.WARNING,
                         format="%(levelname)s %(name)s: %(message)s")
     _wait_for_es(args.es_url)
-    counts = ingest(args.ef_dir, args.es_url, anchor_end_to_now=args.anchor_end_to_now,
-                    ot_sample_rate=args.ot_sample_rate)
+    # Before anything is deleted (the per-index check in _recreate_index would
+    # only fire once the walk reached a shared index, after other indices had
+    # already been replaced).
+    try:
+        guard_replace(args.es_url, SHARED_INDICES, PHASE3, force=args.force)
+        counts = ingest(args.ef_dir, args.es_url, anchor_end_to_now=args.anchor_end_to_now,
+                        ot_sample_rate=args.ot_sample_rate, force=args.force)
+    except CorpusPhaseError as e:
+        print(f"ERROR: {e}", file=sys.stderr)
+        return 2
     total = sum(counts.values())
     print(f"ingested {total} docs across {len(counts)} indices:")
     for idx, n in sorted(counts.items()):

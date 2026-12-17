@@ -19,7 +19,13 @@ Normal:
     ews_config_backup      EWS -> corp file share. Lands in ot/conn.log
                            outbound + IT-side zeek conn inbound.
 
-Anomalous (via AnomalyWindow tuple, never in baseline):
+Anomalous -- NOT wired into the corpus build. The composer entry
+point (``it_ot_bridge.generate``) never passes ``anomaly_windows``, so
+no built corpus contains an anomalous bridge session: only the three
+normal kinds reach the corpus. The anomalous kinds are reachable only
+by calling ``generate_for_topologies`` directly (tests).
+
+Anomalous kinds (via AnomalyWindow tuple):
     jump_host_bypass            Corp -> EWS direct, NO jump-host auth.
     unexpected_corp_to_ot       Corp workstation -> OT controller directly.
     historian_external_replication  Historian -> RFC5737 external dst.

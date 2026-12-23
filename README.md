@@ -158,6 +158,21 @@ See **[docs/skills/blue-bench-phase2-eval.md](docs/skills/blue-bench-phase2-eval
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full tool contract.
 
+## Optional: Detection Skills
+
+[Detection Skills](https://detectionskills.io/library) ([repo](https://github.com/CDESpace/Detection-Skills), Apache-2.0) is a library of alert triage and investigation procedures in Agent Skills `SKILL.md` format. Any agent harness that loads Agent Skills, OpenCode included, can use them as-is. Copy a skill's folder into the harness's skills directory. Not bundled or required.
+
+These fit the corpus's Windows, Sysmon, Zeek and Suricata telemetry:
+
+| Kind | Skills (`skills/<kind>/<folder>/SKILL.md`) |
+| --- | --- |
+| Endpoint triage | `endpoint-credential-theft`, `endpoint-defense-evasion-tampering`, `endpoint-destructive-impact`, `endpoint-execution-payload-delivery`, `endpoint-persistence-privesc`, `endpoint-recon-lateral-movement`, `Kerberoasting Triage` |
+| Network triage | `network-recon-scanning`, `network-exposed-service-exploitation`, `network-anonymized-c2-traffic`, `network-egress-exfiltration` |
+| Investigation | `C2 Beacon Investigation`, `Lateral Movement Investigation`, `Data Exfiltration Investigation` |
+| AI as a target | `application-ai-prompt-injection`, `AI Agent Incident Investigation`, `application-ai-claude-code-context-poisoning` |
+
+The rest of the library targets cloud, identity-provider, email and SaaS telemetry the corpus does not contain. Checked against commit `790ebc6` (61 skills).
+
 ## License
 
 MIT — see [`LICENSE`](LICENSE).

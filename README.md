@@ -158,6 +158,28 @@ See **[docs/skills/blue-bench-phase2-eval.md](docs/skills/blue-bench-phase2-eval
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full tool contract.
 
+## Optional: Detection Skills
+
+[Detection Skills](https://detectionskills.io/library) ([repo](https://github.com/CDESpace/Detection-Skills), Apache-2.0) is a library of alert triage and investigation procedures in Agent Skills `SKILL.md` format. Copy a skill's folder into the harness's skills directory. Not bundled or required.
+
+These fit the corpus's Windows, Sysmon, Zeek and Suricata telemetry:
+
+| Kind | Skills (`skills/<kind>/<folder>/SKILL.md`) |
+| --- | --- |
+| Endpoint triage | `endpoint-credential-theft`, `endpoint-defense-evasion-tampering`, `endpoint-destructive-impact`, `endpoint-execution-payload-delivery`, `endpoint-persistence-privesc`, `endpoint-recon-lateral-movement`, `Kerberoasting Triage` |
+| Identity triage | `identity-authentication-abuse`, `impossible-travel-triage`, `identity-preauth-account-probing` |
+| Network triage | `network-recon-scanning`, `network-exposed-service-exploitation`, `network-anonymized-c2-traffic`, `network-egress-exfiltration` |
+| Investigation | `C2 Beacon Investigation`, `Lateral Movement Investigation`, `Data Exfiltration Investigation` |
+| AI as a target (no matching telemetry in the corpus) | `application-ai-prompt-injection`, `AI Agent Incident Investigation`, `application-ai-claude-code-context-poisoning` |
+
+The rest of the library targets cloud, identity-provider, email and SaaS telemetry the corpus does not contain. Checked against commit `790ebc6` (61 skills).
+
+In OpenCode (checked on 2.0.24), three things must be right or the skills silently fail to load:
+
+1. Set each skill's `name:` to its folder name. OpenCode drops a skill whose `name:` differs from its folder, which is 47 of the 61.
+2. Start OpenCode with `PWD` set to the project directory. It finds the project from `$PWD`, so a wrapper that sets only the working directory loads `~/.claude/skills` instead of `.opencode/skills` and ignores `opencode.json`.
+3. Allowlist by folder name: `"permission": {"skill": {"*": "deny", "<folder>": "allow"}}`.
+
 ## License
 
 MIT — see [`LICENSE`](LICENSE).

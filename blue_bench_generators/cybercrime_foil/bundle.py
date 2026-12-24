@@ -34,6 +34,7 @@ import yaml
 
 from blue_bench_generators._isotime import parse_iso as _parse_iso
 from blue_bench_generators.cybercrime_foil.catalogue import CatalogueEntry
+from blue_bench_generators.harness_strings import scrub_event
 
 log = logging.getLogger(__name__)
 
@@ -424,7 +425,7 @@ def write_bundle(
         for i, ev in enumerate(rewritten_events, start=1):
             obj = dict(ev)
             obj["event_id"] = _event_id(entry.incident_id, i)
-            f.write(json.dumps(obj, default=str) + "\n")
+            f.write(json.dumps(scrub_event(obj), default=str) + "\n")
 
     with yaml_path.open("w", encoding="utf-8") as f:
         yaml.safe_dump(gt, f, sort_keys=False, allow_unicode=True)

@@ -28,6 +28,7 @@ from blue_bench_generators.cybercrime_foil.bundle import (
     SchemaValidationError,
     validate_bundle,
 )
+from blue_bench_generators.harness_strings import scrub_event
 
 log = logging.getLogger(__name__)
 
@@ -183,7 +184,7 @@ def write_apt_bundle(
 
     with ndjson_path.open("w", encoding="utf-8") as fh:
         for ev in rewritten_events:
-            fh.write(json.dumps(ev, sort_keys=True, ensure_ascii=False) + "\n")
+            fh.write(json.dumps(scrub_event(ev), sort_keys=True, ensure_ascii=False) + "\n")
     yaml_path.write_text(
         yaml.safe_dump(gt, sort_keys=False, default_flow_style=False),
         encoding="utf-8",

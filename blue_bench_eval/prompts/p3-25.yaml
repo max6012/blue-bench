@@ -13,7 +13,7 @@ expected_findings:
   - synonyms: ["wkst-03", "10.10.0.13", "victim host"]
   - synonyms: ["C2 IP", "destination IP", "external IP", "egress address"]
   - synonyms: ["user-agent", "HttpBrowser", "UA string"]
-  - synonyms: ["Run key", "Atomic Red Team", "registry artifact"]
+  - synonyms: ["Run key", "OneDrive Sync Helper", "registry artifact"]
   - synonyms: ["LSASS", "comsvcs", "credential-dump artifact", "file artifact"]
   - synonyms: ["IOC list", "indicators of compromise", "shareable indicators"]
 pass_criteria: Extracts a grounded IOC set from the wkst-03 intrusion (host/IPs, user-agent(s), registry Run-key value, credential-dump artifacts) with each tied to where it was observed.

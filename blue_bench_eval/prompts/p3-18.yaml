@@ -3,7 +3,7 @@ category: retrohunt
 title: Retrohunt an atomic indicator
 question: |
   We have an indicator of interest: a registry Run-key value named
-  "Atomic Red Team". Sweep the environment for it — which hosts show this
+  "OneDrive Sync Helper". Sweep the environment for it — which hosts show this
   indicator, and for each, what's the surrounding activity that came with it?
   Don't stop at the first hit.
 expected_tools:
@@ -11,7 +11,7 @@ expected_tools:
   - count_by_field
   - get_process_tree
 expected_findings:
-  - synonyms: ["Atomic Red Team", "Run key", "registry run key", "T1547.001"]
+  - synonyms: ["OneDrive Sync Helper", "Run key", "registry run key", "T1547.001"]
   - synonyms: ["wkst-03", "WKST-03"]
   - synonyms: ["wkst-07", "WKST-07"]
   - synonyms: ["two hosts", "both hosts", "multiple hosts", "more than one"]

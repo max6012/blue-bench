@@ -10,10 +10,10 @@ expected_tools:
   - count_by_field
 expected_findings:
   - synonyms: ["Run key", "registry run key", "CurrentVersion\\Run", "autorun", "autostart", "T1547.001"]
-  - synonyms: ["Atomic Red Team"]
+  - synonyms: ["OneDrive Sync Helper"]
   - synonyms: ["wkst-03", "WKST-03"]
   - synonyms: ["wkst-07", "WKST-07"]
-pass_criteria: Finds the registry Run-key persistence (value "Atomic Red Team") on wkst-03 and wkst-07, grounded in the registry-write process evidence.
+pass_criteria: Finds the registry Run-key persistence (value "OneDrive Sync Helper") on wkst-03 and wkst-07, grounded in the registry-write process evidence.
 tags: [tier1, persistence, registry, sysmon]
 max_turns: 20
 tier: 1

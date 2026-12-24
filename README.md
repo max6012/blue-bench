@@ -180,8 +180,6 @@ In OpenCode (checked on 2.0.24), three things must be right or the skills silent
 2. Start OpenCode with `PWD` set to the project directory. It finds the project from `$PWD`, so a wrapper that sets only the working directory loads `~/.claude/skills` instead of `.opencode/skills` and ignores `opencode.json`.
 3. Allowlist by folder name: `"permission": {"skill": {"*": "deny", "<folder>": "allow"}}`.
 
-Install the skills without naming one in the prompt; the model loads the right one itself. In a 312-run test, naming the skill made answers worse.
-
 ## License
 
 MIT — see [`LICENSE`](LICENSE).

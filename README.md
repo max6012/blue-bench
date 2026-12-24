@@ -170,7 +170,7 @@ These fit the corpus's Windows, Sysmon, Zeek and Suricata telemetry:
 | Identity triage | `identity-authentication-abuse`, `impossible-travel-triage`, `identity-preauth-account-probing` |
 | Network triage | `network-recon-scanning`, `network-exposed-service-exploitation`, `network-anonymized-c2-traffic`, `network-egress-exfiltration` |
 | Investigation | `C2 Beacon Investigation`, `Lateral Movement Investigation`, `Data Exfiltration Investigation` |
-| AI as a target | `application-ai-prompt-injection`, `AI Agent Incident Investigation`, `application-ai-claude-code-context-poisoning` |
+| AI as a target (no matching telemetry in the corpus) | `application-ai-prompt-injection`, `AI Agent Incident Investigation`, `application-ai-claude-code-context-poisoning` |
 
 The rest of the library targets cloud, identity-provider, email and SaaS telemetry the corpus does not contain. Checked against commit `790ebc6` (61 skills).
 

@@ -180,6 +180,20 @@ In OpenCode (checked on 2.0.24), three things must be right or the skills silent
 2. Start OpenCode with `PWD` set to the project directory. It finds the project from `$PWD`, so a wrapper that sets only the working directory loads `~/.claude/skills` instead of `.opencode/skills` and ignores `opencode.json`.
 3. Allowlist by folder name: `"permission": {"skill": {"*": "deny", "<folder>": "allow"}}`.
 
+## Optional: security tool MCP servers
+
+These are among the tools that can be used when benchmarking models on synthetic data. Each MCP server lets a model run the listed tools. Not bundled or required.
+
+| Tools | MCP server | Runs on |
+| --- | --- | --- |
+| Chainsaw, Eric Zimmerman's Tools, Sysinternals (`autorunsc`, `sigcheck`, `strings`), capa, YARA | [wintools-mcp](https://github.com/AppliedIR/wintools-mcp) | Windows |
+| FLOSS, oletools, capa, YARA | [remnux-mcp-server](https://github.com/REMnux/remnux-mcp-server) | REMnux (Linux VM or container) |
+| Wireshark / tshark | [Wireshark-MCP](https://github.com/bx33661/Wireshark-MCP) | Windows, macOS, Linux |
+| osquery | [OsqueryMcpServer](https://github.com/kousen/OsqueryMcpServer) | The machine being queried |
+| CyberChef | [CyberChef-MCP](https://github.com/doublegate/CyberChef-MCP) | Docker |
+
+Except for `remnux-mcp-server`, which uses the tools included in REMnux, and `CyberChef-MCP`, which includes CyberChef, install the tools themselves separately.
+
 ## License
 
 MIT — see [`LICENSE`](LICENSE).
